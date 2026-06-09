@@ -1,0 +1,14 @@
+{
+  "default": true,
+  "MD013": false,
+  "MD033": false,
+  "MD041": false,
+  "MD024": false,
+  "MD009": { "br_spaces": 2 },
+  "MD010": { "hard_tabs": false },
+  "MD012": { "maximum": 3 },
+  "MD025": false,
+  "MD034": false,
+  "MD036": false,
+  "MD046": { "style": "fenced" }
+}

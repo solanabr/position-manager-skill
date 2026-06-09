@@ -1,0 +1,61 @@
+name: CI Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: |
+          cd scripts
+          npm install
+
+      - name: Run test suite
+        if: hashFiles('tests/run_all.sh') != ''
+        run: |
+          chmod +x tests/run_all.sh
+          bash tests/run_all.sh
+
+      - name: Lint markdown files
+        uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          globs: "**/*.md"
+
+      - name: Validate YAML frontmatter
+        run: |
+          for f in $(find . -name "*.md" -not -path "./node_modules/*"); do
+            if head -1 "$f" | grep -q "^---"; then
+              # Extract frontmatter and validate
+              sed -n '2,/^---$/p' "$f" | sed '$d' > /tmp/frontmatter.yml
+              python3 -c "import yaml; yaml.safe_load(open('/tmp/frontmatter.yml'))" 2>/dev/null || \
+                echo "::warning file=$f::Invalid YAML frontmatter"
+            fi
+          done
+
+      - name: Check for broken links
+        run: |
+          for f in $(find . -name "*.md" -not -path "./node_modules/*"); do
+            # Extract markdown links and check local file references
+            grep -oP '\[.*?\]\((?!http)(.*?)\)' "$f" | grep -oP '\((.*?)\)' | tr -d '()' | while read link; do
+              target=$(dirname "$f")/$link
+              if [ ! -e "$target" ]; then
+                echo "::warning file=$f::Broken link: $link"
+              fi
+            done
+          done
