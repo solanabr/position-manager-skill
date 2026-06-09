@@ -1,0 +1,16 @@
+{
+  "name": "position-manager",
+  "version": "1.0.0",
+  "description": "DeFi position management for Solana — CLMM tracking, impermanent loss monitoring, rebalancing, lending, staking, P&L tracking, and portfolio analytics",
+  "author": "z03009183",
+  "license": "MIT",
+  "repository": "https://github.com/solanabr/position-manager-skill",
+  "keywords": ["solana", "defi", "position-management", "clmm", "impermanent-loss", "rebalancing", "portfolio"],
+  "solana-ai-kit": {
+    "min_version": "2.0.0",
+    "skill_path": "skill/SKILL.md",
+    "agents_path": "agents/",
+    "commands_path": "commands/",
+    "rules_path": "rules/"
+  }
+}
