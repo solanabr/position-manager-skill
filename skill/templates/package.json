@@ -1,0 +1,31 @@
+{
+  "name": "clmm-command-center",
+  "version": "0.1.0",
+  "description": "CLMM/LP lifecycle command center: realtime alerts, IL backtest, yield routing, simulate-first rebalance, tax lots.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@solana/kit": "^6.0.0",
+    "@solana/compat": "^6.0.0",
+    "@triton-one/yellowstone-grpc": "^5.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.0",
+    "@types/node": "^22.0.0"
+  },
+  "optionalDependencies": {
+    "@orca-so/whirlpools": "^8.0.0",
+    "@raydium-io/raydium-sdk-v2": "0.2.53-alpha",
+    "@meteora-ag/dlmm": "^1.9.0",
+    "@kamino-finance/kliquidity-sdk": "^13.0.0",
+    "@solana/web3.js": "^1.98.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT",
+  "author": "Alexandre Bandarra"
+}

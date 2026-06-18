@@ -1,0 +1,26 @@
+{
+  "name": "position-manager-skill",
+  "owner": {
+    "name": "Alexandre Bandarra"
+  },
+  "plugins": [
+    {
+      "name": "position-manager-skill",
+      "source": "./",
+      "description": "CLMM/LP lifecycle command center: realtime gRPC/websocket out-of-range alerts, IL-vs-HODL + fee-APR backtesting, cross-DEX yield routing, simulate-first human-confirm rebalance, and tax-lot ledger across Orca Whirlpools, Raydium CLMM, Meteora DLMM/DAMM v2, and Kamino vaults.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "keywords": [
+        "clmm",
+        "liquidity",
+        "solana",
+        "orca",
+        "raydium",
+        "meteora",
+        "kamino",
+        "defi",
+        "rebalance"
+      ]
+    }
+  ]
+}
