@@ -1,0 +1,13 @@
+{
+  "name": "position-manager-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for DeFi position management - pools, lending, IL, PnL",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1"
+  }
+}

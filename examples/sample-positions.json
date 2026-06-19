@@ -1,0 +1,208 @@
+{
+  "wallet": "Hx9bK...4mQv",
+  "chain": "solana",
+  "snapshot_time": "2026-06-19T14:32:00Z",
+  "total_value_usd": 48273.56,
+  "positions": {
+    "clmm": [
+      {
+        "id": "raydium-clmm-1",
+        "protocol": "raydium",
+        "pool": "SOL/USDC",
+        "pool_address": "3ucNos4NjPLD2DgVf7Gy6wDPpKZuFSjYfRhHJsXBFMhB",
+        "nft_mint": "7KXh...mNp2",
+        "token_a": "SOL",
+        "token_b": "USDC",
+        "token_a_amount": 18.42,
+        "token_b_amount": 2847.33,
+        "value_usd": 5694.66,
+        "price_range": {
+          "lower": 120.00,
+          "upper": 185.00,
+          "current_price": 155.37
+        },
+        "in_range": true,
+        "fee_apr_24h": 34.7,
+        "fee_apr_7d": 28.2,
+        "uncollected_fees": {
+          "token_a": 0.314,
+          "token_b": 48.62,
+          "usd_value": 97.41
+        },
+        "liquidity": "1847293044",
+        "tick_lower": -88720,
+        "tick_upper": -76020
+      },
+      {
+        "id": "raydium-clmm-2",
+        "protocol": "raydium",
+        "pool": "JUP/SOL",
+        "pool_address": "ARwi1S4DaiTG5DX7S4M4ZsrXqpMD1MrTmbu9ue2tpmEq",
+        "nft_mint": "9Qxk...pR41",
+        "token_a": "JUP",
+        "token_b": "SOL",
+        "token_a_amount": 4120.0,
+        "token_b_amount": 3.88,
+        "value_usd": 1205.44,
+        "price_range": {
+          "lower": 0.0015,
+          "upper": 0.0045,
+          "current_price": 0.00238
+        },
+        "in_range": true,
+        "fee_apr_24h": 112.3,
+        "fee_apr_7d": 87.6,
+        "uncollected_fees": {
+          "token_a": 58.4,
+          "token_b": 0.055,
+          "usd_value": 20.17
+        },
+        "liquidity": "534829103",
+        "tick_lower": -118960,
+        "tick_upper": -86720
+      },
+      {
+        "id": "orca-clmm-1",
+        "protocol": "orca",
+        "pool": "mSOL/SOL",
+        "pool_address": "87MaADFPFqWDhRcQvBKo5wbYvGNJkGjoxQGQHjimHkwo",
+        "nft_mint": "2Bvq...kL73",
+        "token_a": "mSOL",
+        "token_b": "SOL",
+        "token_a_amount": 12.5,
+        "token_b_amount": 8.3,
+        "value_usd": 3225.75,
+        "price_range": {
+          "lower": 0.98,
+          "upper": 1.03,
+          "current_price": 1.012
+        },
+        "in_range": true,
+        "fee_apr_24h": 5.8,
+        "fee_apr_7d": 5.1,
+        "uncollected_fees": {
+          "token_a": 0.018,
+          "token_b": 0.012,
+          "usd_value": 4.65
+        },
+        "liquidity": "9127401837",
+        "tick_lower": -480,
+        "tick_upper": 480
+      },
+      {
+        "id": "meteora-dlmm-1",
+        "protocol": "meteora",
+        "pool": "BONK/SOL",
+        "pool_address": "DBEooNigmB4QEHSK1JDsGE4Avv7YfYxKKFk1mzGk1rGo",
+        "nft_mint": null,
+        "token_a": "BONK",
+        "token_b": "SOL",
+        "token_a_amount": 89400000,
+        "token_b_amount": 0.42,
+        "value_usd": 130.06,
+        "price_range": {
+          "lower": 0.0000032,
+          "upper": 0.0000098,
+          "current_price": 0.0000047
+        },
+        "in_range": true,
+        "fee_apr_24h": 210.4,
+        "fee_apr_7d": 178.9,
+        "uncollected_fees": {
+          "token_a": 1240000,
+          "token_b": 0.006,
+          "usd_value": 3.12
+        },
+        "liquidity": "72839410"
+      }
+    ],
+    "lending": [
+      {
+        "id": "kamino-supply-1",
+        "protocol": "kamino",
+        "type": "supply",
+        "asset": "USDC",
+        "amount": 12500.00,
+        "value_usd": 12500.00,
+        "apy": 8.42,
+        "utilization": 72.3,
+        "collateral_enabled": true,
+        "market_address": "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF"
+      },
+      {
+        "id": "kamino-supply-2",
+        "protocol": "kamino",
+        "type": "supply",
+        "asset": "SOL",
+        "amount": 45.0,
+        "value_usd": 6991.65,
+        "apy": 5.17,
+        "utilization": 61.8,
+        "collateral_enabled": true,
+        "market_address": "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF"
+      },
+      {
+        "id": "kamino-borrow-1",
+        "protocol": "kamino",
+        "type": "borrow",
+        "asset": "USDT",
+        "amount": 5200.00,
+        "value_usd": 5200.00,
+        "apy": 11.84,
+        "borrow_limit": 8200.00,
+        "market_address": "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF"
+      },
+      {
+        "id": "marginfi-supply-1",
+        "protocol": "marginfi",
+        "type": "supply",
+        "asset": "JitoSOL",
+        "amount": 8.2,
+        "value_usd": 1310.78,
+        "apy": 6.91,
+        "utilization": 54.2,
+        "collateral_enabled": true,
+        "market_address": "2s37akK2eyXbp8wFsZXQ3TanFBBqF6bGFZn17GmB2Jh"
+      }
+    ],
+    "staking": [
+      {
+        "id": "marinade-stake-1",
+        "protocol": "marinade",
+        "type": "native_stake",
+        "asset": "SOL",
+        "amount": 22.0,
+        "value_usd": 3408.14,
+        "validator": "CogentC52e7bFg2e3f2vf2UP3kCEDHFYdQ8tKQN4sL",
+        "apy": 7.24,
+        "activation_epoch": 612
+      },
+      {
+        "id": "jito-stake-1",
+        "protocol": "jito",
+        "type": "liquid_stake",
+        "asset": "JitoSOL",
+        "amount": 15.5,
+        "value_usd": 2477.75,
+        "apy": 8.12,
+        "tips_earned_sol": 0.14
+      },
+      {
+        "id": "sanctum-stake-1",
+        "protocol": "sanctum",
+        "type": "liquid_stake",
+        "asset": "infSOL",
+        "amount": 10.0,
+        "value_usd": 1598.50,
+        "apy": 7.85,
+        "validator_pool": "infinity"
+      }
+    ]
+  },
+  "token_balances": {
+    "SOL": { "amount": 2.34, "value_usd": 363.46 },
+    "USDC": { "amount": 187.22, "value_usd": 187.22 },
+    "JUP": { "amount": 890.0, "value_usd": 159.83 },
+    "BONK": { "amount": 12000000, "value_usd": 56.40 }
+  }
+}
