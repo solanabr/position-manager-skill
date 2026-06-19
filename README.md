@@ -35,7 +35,7 @@ Single-venue liquidity skills/SDKs exist (Orca, Raydium, Meteora, Kamino each sh
 /plugin install position-manager-skill
 ```
 
-Templates under `skill/templates/` are importable TypeScript (`@solana/kit` / web3.js v2); adapters import venue SDKs lazily so the core compiles without every DEX SDK present.
+Templates under `skill/templates/` are importable TypeScript (`@solana/kit` / web3.js v2); adapters import venue SDKs lazily so the core compiles without every DEX SDK present. `cd skill/templates && npm install` (a committed `.npmrc` sets `legacy-peer-deps=true` because the optional `@orca-so/whirlpools` v8 still peers on `@solana/kit@^5` while the skill runs on kit `^6`; the lazy Orca import works fine at runtime). Verify: `npm test` (74 tests) and `npx tsc --noEmit` (strict, clean).
 
 ## Use cases
 
@@ -55,7 +55,7 @@ The tax-lot ledger is a **record-keeping aid, not tax advice**. Per-wallet cost-
 
 ## Stack (last-verified 2026-06; run `npm view <pkg> version` to confirm latest)
 
-`@solana/kit` ^6 - `@solana/compat` ^6 at v1-only SDK boundaries - `@triton-one/yellowstone-grpc` ^5 - `@orca-so/whirlpools` ^8 (Kit) - `@raydium-io/raydium-sdk-v2` 0.2.53-alpha (pin exact) - `@meteora-ag/dlmm` ^1.9 + DAMM v2 - `@kamino-finance/kliquidity-sdk` ^13 - Anchor 1.0.2. See `skill/references/sdk-versions.md`.
+`@solana/kit` ^6 (Kit-native: Orca v8 + Kamino kliquidity v13) - `@solana/compat` ^6 at the remaining v1 boundaries (Raydium + Meteora only) - `@triton-one/yellowstone-grpc` ^5 - `@orca-so/whirlpools` ^8 - `@raydium-io/raydium-sdk-v2` 0.2.53-alpha (pin exact) - `@meteora-ag/dlmm` ^1.9 + `@meteora-ag/cp-amm-sdk` ^1.4 (DAMM v2) - `@kamino-finance/kliquidity-sdk` ^13 - `@types/node` ^24, `tsx` ^4 (dev). See `skill/references/sdk-versions.md` (last-verified 2026-06).
 
 ## License
 

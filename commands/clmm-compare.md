@@ -9,28 +9,31 @@ pair across all supported venues, then recommends the highest-yield option.
 
 ## Steps
 
-1. **Set environment** (RPC required for on-chain reads):
+1. **Set environment** (compareYields uses venue REST APIs, so no RPC is required
+   for the comparison itself; RPC is only needed if you then read your own positions):
 
    ```bash
-   export SOLANA_RPC_URL="https://your-rpc-endpoint"
-   export OWNER_ADDRESS="YourWallet111..."  # optional, for current position context
+   export SOLANA_RPC_URL="https://your-rpc-endpoint"  # optional (position reads only)
+   export OWNER_ADDRESS="YourWallet111..."            # optional (current-position context)
    ```
 
-2. **Run comparison**:
+2. **Run comparison** (pass token MINT addresses, not symbols):
 
    ```bash
-   npx ts-node -e "
+   npx tsx -e "
    import { compareYields } from './skill/templates/yield-compare';
 
-   const results = await compareYields({
-     tokenA: 'SOL',
-     tokenB: 'USDC',
-     // Optional: filter to specific fee tiers (bps)
-     // feeTiers: [100, 500, 3000],
+   // mintA / mintB are base58 token mints (not symbols).
+   const rows = await compareYields({
+     mintA: 'So11111111111111111111111111111111111111112', // wSOL
+     mintB: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', // USDC
+     topN: 5,
    });
 
-   for (const r of results) {
-     console.log(\`\${r.venue} \${r.feeTierBps}bps | 7d APR \${(r.apr7d * 100).toFixed(1)}% | TVL \$\${r.tvlUsd.toLocaleString()} | \${r.notes}\`);
+   // rows are ranked by feeApr24h descending (rank 1 = best).
+   for (const r of rows) {
+     const apr7 = r.feeApr7d != null ? r.feeApr7d.toFixed(1) + '%' : '--';
+     console.log(\`#\${r.rank} \${r.venue} \${r.feeBps}bps | 24h APR \${r.feeApr24h.toFixed(1)}% | 7d \${apr7} | TVL \$\${r.tvlUsd.toLocaleString()}\`);
    }
    "
    ```
@@ -38,10 +41,10 @@ pair across all supported venues, then recommends the highest-yield option.
 3. **Example output**:
 
    ```
-   orca       100bps | 7d APR 42.3% | TVL $18,240,000 | whirlpool CLMM
-   raydium    500bps | 7d APR 38.1% | TVL $9,100,000  | CLMM v3
-   meteora    250bps | 7d APR 51.7% | TVL $4,200,000  | DLMM dynamic-fee
-   kamino         -- | 7d APR 39.8% | TVL $22,000,000 | auto-compound vault
+   #1 meteora 5bps  | 24h APR 51.7% | 7d --    | TVL $4,200,000
+   #2 orca    4bps  | 24h APR 42.3% | 7d 40.0% | TVL $18,240,000
+   #3 kamino  0bps  | 24h APR 39.8% | 7d 41.0% | TVL $22,000,000
+   #4 raydium 5bps  | 24h APR 38.1% | 7d 36.0% | TVL $9,100,000
    ```
 
 4. **Interpret results**:
@@ -61,7 +64,8 @@ pair across all supported venues, then recommends the highest-yield option.
 
 ## Notes
 
-- compareYields pulls live on-chain data; no cached or hardcoded APR figures.
+- compareYields pulls live venue REST APIs (Orca / Raydium / Meteora / Kamino); no
+  hardcoded APR figures. One venue failing does not blank the others (Promise.allSettled).
 - Fee APR does not include IL; always review backtesting.md before large deposits.
 - See `skill/references/yield-routing.md` for venue-specific nuances and
   TVL/liquidity concentration caveats.

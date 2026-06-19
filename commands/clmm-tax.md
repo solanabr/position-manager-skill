@@ -37,7 +37,7 @@ lots are flagged for CPA review.**
    accepts a pre-parsed event array; fetch events first:
 
    ```bash
-   npx ts-node -e "
+   npx tsx -e "
    import { buildTaxLots } from './skill/templates/tax-lots';
 
    import type { LpEvent } from './skill/templates/tax-lots';
@@ -55,7 +55,7 @@ lots are flagged for CPA review.**
 3. **Fetch transaction history** (use Helius or your RPC's getSignaturesForAddress):
 
    ```bash
-   npx ts-node -e "
+   npx tsx -e "
    import { createSolanaRpc } from '@solana/kit';
 
    const rpc = createSolanaRpc(process.env.SOLANA_RPC_URL!);
@@ -98,7 +98,7 @@ lots are flagged for CPA review.**
 5. **Export disposals to CSV** for your tax preparer:
 
    ```bash
-   npx ts-node -e "
+   npx tsx -e "
    import { buildTaxLots } from './skill/templates/tax-lots';
    import { writeFileSync } from 'node:fs';
 

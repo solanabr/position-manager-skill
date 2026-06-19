@@ -7,9 +7,20 @@
  * the EXPORTED-SYMBOL CONTRACT for the skill.
  *
  * Amounts and fees are bigint (raw base units, no decimal scaling) so we
- * never lose precision across SDK boundaries. Tick bounds are CLMM tick
- * indices (Orca / Raydium); for bin-based venues (Meteora DLMM) adapters
- * map bin id -> equivalent tick index so inRange logic is uniform.
+ * never lose precision across SDK boundaries.
+ *
+ * tickLower / tickUpper meaning is PER VENUE:
+ *   - Orca / Raydium : CLMM tick indices (half-open range [tickLower, tickUpper)).
+ *   - Meteora DLMM   : RAW bin ids (inclusive range [tickLower, tickUpper]).
+ *   - Kamino         : the underlying strategy's CLMM tick range.
+ * These are NOT comparable ACROSS venues (a Meteora bin id is not an Orca tick);
+ * use the per-position `inRange` flag for range checks, and only compare ticks
+ * within the same venue. Watcher/decoders pick the right half-open vs inclusive
+ * rule from `venue`.
+ *
+ * unclaimedFees is normalized to TOKEN-B raw units ONLY. We do NOT sum
+ * feeA + feeB: they are different tokens and summing raw units is dimensionally
+ * wrong. If you need the token-A side, read it from the venue position directly.
  */
 
 /** A normalized concentrated-liquidity position across any supported venue. */
@@ -18,13 +29,16 @@ export interface LpPosition {
   venue: string;
   /** Pool / whirlpool / lb-pair / vault address (base58). */
   pool: string;
-  /** Lower tick index of the position range. */
+  /** Lower bound: CLMM tick (orca/raydium/kamino) or raw bin id (meteora). */
   tickLower: number;
-  /** Upper tick index of the position range. */
+  /** Upper bound: CLMM tick (orca/raydium/kamino) or raw bin id (meteora). */
   tickUpper: number;
-  /** True when pool's current tick is within [tickLower, tickUpper). */
+  /**
+   * True when the pool's current tick / active bin is in the position's range.
+   * Half-open [tickLower, tickUpper) for CLMM; inclusive for Meteora bins.
+   */
   inRange: boolean;
-  /** Total unclaimed fees expressed in token-B raw units (adapter normalizes). */
+  /** Unclaimed fees in token-B raw units ONLY (never a sum of A+B). */
   unclaimedFees: bigint;
   /** Position token amounts in raw base units. a = token A, b = token B. */
   amounts: { a: bigint; b: bigint };

@@ -7,12 +7,13 @@ Program/IDL/tx-signing plumbing is delegated to `../solana-dev/` (see
 
 ## Lifecycle (per venue)
 
-A rebalance is close-old -> collect -> reopen-at-new-range:
-1. `decreaseLiquidity` to 0 on the existing position.
-2. `collectFees` (and rewards) - must run before close or fees are stranded.
+A rebalance is collect -> close-old -> reopen-at-new-range. `planRebalance` emits the
+steps in this exact order (asserted in `rebalance.test.ts`):
+1. `collectFees` (and rewards) FIRST - run before withdrawing/closing or fees are stranded.
+2. `decreaseLiquidity` to 0 on the existing position.
 3. `closePosition` (Orca/Raydium burn the position NFT; Meteora closes the
    position account; Kamino is vault-level - see `kamino-vaults.md`).
-4. Open new position at `newRange.tickLower/tickUpper`.
+4. `openPosition` at `newRange.tickLower/tickUpper`.
 5. `increaseLiquidity` with the collected amounts (minus any swap to rebalance
    the A:B ratio for the new range).
 

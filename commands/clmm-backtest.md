@@ -20,7 +20,7 @@ net P&L vs HODL and break-even fee-APR requirements.
    price/volume series in quote-per-base terms):
 
    ```bash
-   npx ts-node -e "
+   npx tsx -e "
    import { backtestRange } from './skill/templates/il-backtest';
 
    // series: { t: unixSeconds, price: quotePerBase, volume: inQuote }[]

@@ -8,22 +8,25 @@ simulate-first + typed-confirm gate (`safety-rails.md`). Program/tx plumbing -> 
 `kamino-vault.ts` exports the vault helpers below. SDK: `@kamino-finance/kliquidity-sdk`
 (imported lazily). See `sdk-versions.md`.
 
-## Migration note (read first)
+## Transport + migration note (read first)
 
-The vault layer is moving from `kliquidity-sdk` to a `KaminoVault` class under the
-`klend`/`kamino-lending` SDK family. For now `kliquidity-sdk` remains the working entry for
-CLMM liquidity strategies; when targeting the newer vault product, switch the import to the
-`KaminoVault` client. Keep the import behind the lazy loader so the migration is a one-line
-swap and the core compiles either way.
+kliquidity-sdk **v13 is @solana/kit-native**: construct the client with a Kit `rpc`
+(`createSolanaRpc(url)`), NOT a web3.js v1 `Connection`. (v12 and earlier took a
+`Connection`; v13 took the Kit `rpc`.) The earlier "Kamino = web3.js v1 boundary" note
+was stale for v13 - only Raydium and Meteora remain on the v1 boundary now.
+
+The lending-native `KaminoVault` class lives in the SEPARATE `@kamino-finance/klend-sdk`;
+its `getUserShares` / `withdrawShares` semantics differ. For CLMM liquidity strategies use
+`kliquidity-sdk` as below. Keep the import behind the lazy loader so the migration is a
+one-line swap and the core compiles either way.
 
 ## List live strategies
 
 ```ts
-import type { Connection } from "@solana/web3.js"; // v1 boundary
-
-export async function listLiveStrategies(connection: Connection) {
+export async function listLiveStrategies(rpcUrl: string) {
   const { Kamino } = await import("@kamino-finance/kliquidity-sdk");
-  const kamino = new Kamino("mainnet-beta", connection);
+  const { createSolanaRpc } = await import("@solana/kit");
+  const kamino = new Kamino("mainnet-beta", createSolanaRpc(rpcUrl)); // Kit-native
   // status LIVE only; filter further by token mints / dex as needed
   return kamino.getAllStrategiesWithFilters({ strategyCreationStatus: "LIVE" });
 }
@@ -35,9 +38,9 @@ Fees compound into share price, so a user's earned yield is the share-price delt
 their shares (no separate "unclaimed fees" account; cf. `positions.md`).
 
 ```ts
-export async function getUserVaultValue(connection: Connection, owner: PublicKey, strategy: PublicKey) {
+export async function getUserVaultValue(rpc: ReturnType<typeof createSolanaRpc>, owner: Address, strategy: Address) {
   const { Kamino } = await import("@kamino-finance/kliquidity-sdk");
-  const kamino = new Kamino("mainnet-beta", connection);
+  const kamino = new Kamino("mainnet-beta", rpc); // Kit-native
   const shares = await kamino.getUserSharesBalanceForStrategy(owner, strategy);
   const sharePrice = await kamino.getStrategySharePrice(strategy); // USD value per share
   return { shares, sharePrice, valueUsd: shares.toNumber() * sharePrice.toNumber() };
@@ -62,9 +65,9 @@ pick a strategy in yield routing; this skill does not change a vault's rebalance
 | DRIFT             | Range follows price (trend-following band).                    |
 
 ```ts
-export async function describeRebalance(connection: Connection, strategy: PublicKey) {
+export async function describeRebalance(rpc: ReturnType<typeof createSolanaRpc>, strategy: Address) {
   const { Kamino } = await import("@kamino-finance/kliquidity-sdk");
-  const kamino = new Kamino("mainnet-beta", connection);
+  const kamino = new Kamino("mainnet-beta", rpc); // Kit-native
   const strat = await kamino.getStrategyByAddress(strategy);
   return { rebalanceType: strat?.rebalanceRaw, /* method enum + params (e.g. drift bps) */ };
 }
@@ -75,18 +78,18 @@ export async function describeRebalance(connection: Connection, strategy: Public
 Build the instructions with the SDK, then route through the safety gate. NEVER auto-submit.
 
 ```ts
-export async function buildDeposit(connection: Connection, owner: PublicKey, strategy: PublicKey,
+export async function buildDeposit(rpc: ReturnType<typeof createSolanaRpc>, owner: Address, strategy: Address,
   amountA: string, amountB: string) {
   const { Kamino } = await import("@kamino-finance/kliquidity-sdk");
-  const kamino = new Kamino("mainnet-beta", connection);
+  const kamino = new Kamino("mainnet-beta", rpc); // Kit-native
   // returns instruction(s); caller assembles a tx, SIMULATES, prompts typed confirm, then signs
   return kamino.deposit(strategy, amountA, amountB, owner);
 }
 
-export async function buildWithdraw(connection: Connection, owner: PublicKey, strategy: PublicKey,
+export async function buildWithdraw(rpc: ReturnType<typeof createSolanaRpc>, owner: Address, strategy: Address,
   sharesAmount: string) {
   const { Kamino } = await import("@kamino-finance/kliquidity-sdk");
-  const kamino = new Kamino("mainnet-beta", connection);
+  const kamino = new Kamino("mainnet-beta", rpc); // Kit-native
   return kamino.withdrawShares(strategy, sharesAmount, owner);
 }
 ```

@@ -1,18 +1,23 @@
 /**
  * kamino-vault.ts - Kamino vault helpers via @kamino-finance/kliquidity-sdk.
  *
- * MIGRATION NOTE: kliquidity-sdk (the original "Kamino Liquidity" SDK) is being
- * superseded by @kamino-finance/klend-sdk ("Kamino Lend / klend") for vault
- * operations as the Kamino v2 smart contracts migrate. As of 2026-06:
- *   - kliquidity-sdk still governs CLMM-backed LP strategies (Orca/Raydium vaults).
- *   - KaminoVault (the new lending-native vault) lives in klend.
- *   - Watch https://github.com/Kamino-Finance for the canonical migration guide.
+ * TRANSPORT: kliquidity-sdk v13 is @solana/kit-NATIVE. Construct the client with
+ * a Kit rpc (`createSolanaRpc(...)`), NOT a web3.js v1 Connection. (v12 and
+ * earlier took a Connection; v13 took the Kit rpc.)
+ *
+ * MIGRATION NOTE: the lending-native KaminoVault class lives in the separate
+ * @kamino-finance/klend-sdk; getUserShares / withdrawShares semantics differ
+ * there. kliquidity-sdk remains the entry for CLMM liquidity strategies as of
+ * 2026-06. Keep imports behind the lazy loader so the swap is one line.
  *
  * SDK import is LAZY (dynamic) so core compiles without kliquidity installed.
  *
- * SAFETY: deposit/withdraw functions are SCAFFOLDS. They build and simulate the
- * transaction but do NOT submit without explicit human confirmation via executeRebalance
- * pattern (see rebalance.ts). DRY_RUN mode is on by default.
+ * SAFETY: deposit/withdraw functions are SCAFFOLDS. They build the instructions
+ * and serialize an UNSIGNED tx for simulation, but do NOT submit without explicit
+ * human confirmation via the executeRebalance pattern (see rebalance.ts).
+ * DRY_RUN mode is on by default.
+ *
+ * Last-verified 2026-06 against @kamino-finance/kliquidity-sdk 13.0.0.
  */
 
 import type { Address } from "@solana/kit";
@@ -76,6 +81,15 @@ async function getKliquiditySdk() {
   return _sdk;
 }
 
+// Construct a Kit-native Kamino client. v13 takes a Kit rpc, not a Connection.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function makeKamino(rpcEndpoint: string): Promise<any> {
+  const { Kamino } = await getKliquiditySdk();
+  const { createSolanaRpc } = await import("@solana/kit");
+  const rpc = createSolanaRpc(rpcEndpoint);
+  return new Kamino("mainnet-beta", rpc);
+}
+
 // ---------------------------------------------------------------------------
 // List LIVE strategies
 // ---------------------------------------------------------------------------
@@ -83,6 +97,9 @@ async function getKliquiditySdk() {
 /**
  * listLiveStrategies: fetch all LIVE Kamino CLMM strategies via REST
  * (no SDK weight at query time). Use SDK only for detailed on-chain reads.
+ *
+ * For the on-chain equivalent use the SDK:
+ *   kamino.getAllStrategiesWithFilters({ strategyCreationStatus: "LIVE" })
  */
 export async function listLiveStrategies(): Promise<KaminoStrategyInfo[]> {
   const res = await fetch(
@@ -117,24 +134,18 @@ export async function listLiveStrategies(): Promise<KaminoStrategyInfo[]> {
 // ---------------------------------------------------------------------------
 
 /**
- * getSharePrice: load a strategy account and compute share price via kliquidity-sdk.
- *
+ * getSharePrice: compute strategy share price via kliquidity-sdk.
  * Returns raw token-B units per share (1e9 denominator).
  */
 export async function getSharePrice(
   strategyAddress: string,
   rpcEndpoint: string,
 ): Promise<bigint> {
-  const { Kamino } = await getKliquiditySdk();
-  // kliquidity-sdk is web3.js v1-based; use a v1 Connection (see adapters/kamino.ts).
-  const { Connection } = await import("@solana/web3.js");
-  const connection = new Connection(rpcEndpoint, "confirmed");
-  const kamino = new Kamino("mainnet-beta", connection);
-  const strategy = await kamino.getStrategyByAddress(strategyAddress);
-  if (!strategy) throw new Error(`Strategy not found: ${strategyAddress}`);
-  // sharePrice is typically a Decimal from kliquidity; convert to bigint * 1e9.
-  const price: number = strategy.sharePrice?.toNumber?.() ?? 0;
-  return BigInt(Math.round(price * 1e9));
+  const kamino = await makeKamino(rpcEndpoint);
+  // getStrategySharePrice returns USD value per share (Decimal) in v13.
+  const price = await kamino.getStrategySharePrice(strategyAddress);
+  const num: number = price?.toNumber?.() ?? Number(price ?? 0);
+  return BigInt(Math.round(num * 1e9));
 }
 
 // ---------------------------------------------------------------------------
@@ -150,23 +161,20 @@ export async function getUserShares(
   strategyAddress: string,
   rpcEndpoint: string,
 ): Promise<KaminoUserShare> {
-  const { Kamino } = await getKliquiditySdk();
-  // kliquidity-sdk is web3.js v1-based; use a v1 Connection (see adapters/kamino.ts).
-  const { Connection } = await import("@solana/web3.js");
-  const connection = new Connection(rpcEndpoint, "confirmed");
-  const kamino = new Kamino("mainnet-beta", connection);
+  const kamino = await makeKamino(rpcEndpoint);
 
-  const [strategy, userShares] = await Promise.all([
+  const [strategy, sharesBal] = await Promise.all([
     kamino.getStrategyByAddress(strategyAddress),
-    kamino.getUserSharesForStrategy(owner as string, strategyAddress),
+    // Real kliquidity method (NOT getUserSharesForStrategy).
+    kamino.getUserSharesBalanceForStrategy(owner, strategyAddress),
   ]);
 
   if (!strategy) throw new Error(`Strategy not found: ${strategyAddress}`);
 
-  const shares = BigInt(userShares?.toString() ?? "0");
-  const totalShares = BigInt(strategy.sharesIssued?.toString() ?? "1");
-  const amtA = BigInt(strategy.tokenAAmounts?.toString() ?? "0");
-  const amtB = BigInt(strategy.tokenBAmounts?.toString() ?? "0");
+  const shares = toBigInt(sharesBal);
+  const totalShares = toBigInt(strategy.sharesIssued) || 1n;
+  const amtA = toBigInt(strategy.tokenAAmounts);
+  const amtB = toBigInt(strategy.tokenBAmounts);
 
   const estimatedA = totalShares > 0n ? (amtA * shares) / totalShares : 0n;
   const estimatedB = totalShares > 0n ? (amtB * shares) / totalShares : 0n;
@@ -192,32 +200,16 @@ export async function planDeposit(
   rpcEndpoint: string,
   dryRun = true,
 ): Promise<DepositPlan> {
-  const { Kamino } = await getKliquiditySdk();
-  // kliquidity-sdk is web3.js v1-based; use a v1 Connection (see adapters/kamino.ts).
-  const { Connection } = await import("@solana/web3.js");
-  const connection = new Connection(rpcEndpoint, "confirmed");
-  const kamino = new Kamino("mainnet-beta", connection);
-
-  const depositIxs = await kamino.getDepositIxns(
-    owner as string,
+  const kamino = await makeKamino(rpcEndpoint);
+  // v13 deposit(strategy, amountA, amountB, owner) -> instruction(s).
+  const ixResult = await kamino.deposit(
     strategyAddress,
     amountA.toString(),
     amountB.toString(),
+    owner,
   );
 
-  // Assemble a legacy (v1) transaction for simulation. The Transaction class is
-  // from @solana/web3.js (v1); @solana/compat only does Address/Keypair/ix bridging.
-  const { Transaction, PublicKey } = await import("@solana/web3.js");
-  const tx = new Transaction();
-  for (const ix of depositIxs.instructions ?? [depositIxs]) tx.add(ix);
-  tx.feePayer = new PublicKey(owner as string);
-  const { blockhash } = await connection.getLatestBlockhash();
-  tx.recentBlockhash = blockhash;
-
-  const txBase64 = tx
-    .serialize({ requireAllSignatures: false, verifySignatures: false })
-    .toString("base64");
-
+  const txBase64 = await serializeUnsigned(kamino, owner, ixResult, rpcEndpoint);
   return { strategy: strategyAddress, amountA, amountB, txBase64, dryRun };
 }
 
@@ -238,29 +230,85 @@ export async function planWithdraw(
   rpcEndpoint: string,
   dryRun = true,
 ): Promise<WithdrawPlan> {
-  const { Kamino } = await getKliquiditySdk();
-  // kliquidity-sdk is web3.js v1-based; use a v1 Connection (see adapters/kamino.ts).
-  const { Connection } = await import("@solana/web3.js");
-  const connection = new Connection(rpcEndpoint, "confirmed");
-  const kamino = new Kamino("mainnet-beta", connection);
-
-  const withdrawIxs = await kamino.getWithdrawIxns(
-    owner as string,
+  const kamino = await makeKamino(rpcEndpoint);
+  // v13 withdrawShares(strategy, sharesAmount, owner) -> instruction(s).
+  const ixResult = await kamino.withdrawShares(
     strategyAddress,
     shares.toString(),
+    owner,
   );
 
-  // Legacy (v1) Transaction class is from @solana/web3.js, not @solana/compat.
-  const { Transaction, PublicKey } = await import("@solana/web3.js");
-  const tx = new Transaction();
-  for (const ix of withdrawIxs.instructions ?? [withdrawIxs]) tx.add(ix);
-  tx.feePayer = new PublicKey(owner as string);
-  const { blockhash } = await connection.getLatestBlockhash();
-  tx.recentBlockhash = blockhash;
-
-  const txBase64 = tx
-    .serialize({ requireAllSignatures: false, verifySignatures: false })
-    .toString("base64");
-
+  const txBase64 = await serializeUnsigned(kamino, owner, ixResult, rpcEndpoint);
   return { strategy: strategyAddress, shares, txBase64, dryRun };
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * serializeUnsigned: assemble the SDK-returned instruction(s) into an UNSIGNED
+ * Kit transaction message and serialize to base64 for simulation.
+ *
+ * Tx assembly / priority fees / signing are delegated to ../solana-dev; this is
+ * only enough to produce a simulate-able payload. Exact ix-result shape varies
+ * across v13 minors (some return { instructions }, some a bare instruction list),
+ * so we normalize defensively.
+ */
+async function serializeUnsigned(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  _kamino: any,
+  owner: Address,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ixResult: any,
+  rpcEndpoint: string,
+): Promise<string> {
+  const kit = await import("@solana/kit");
+  const {
+    pipe,
+    createSolanaRpc,
+    createTransactionMessage,
+    setTransactionMessageFeePayer,
+    setTransactionMessageLifetimeUsingBlockhash,
+    appendTransactionMessageInstructions,
+    compileTransaction,
+    getBase64EncodedWireTransaction,
+  } = kit;
+
+  const instructions = Array.isArray(ixResult)
+    ? ixResult
+    : (ixResult?.instructions ?? ixResult?.ixns ?? [ixResult]);
+
+  const rpc = createSolanaRpc(rpcEndpoint);
+  const { value: latest } = await rpc.getLatestBlockhash().send();
+
+  // pipe() threads the accumulating message type through each builder so the
+  // fee-payer / lifetime / instruction tags survive to compileTransaction (a
+  // `let msg = ...; msg = ...` reassignment widens the type and fails strict tsc).
+  const compiled = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayer(owner, m),
+    (m) => setTransactionMessageLifetimeUsingBlockhash(latest, m),
+    (m) => appendTransactionMessageInstructions(instructions, m),
+    (m) => compileTransaction(m),
+  );
+  return getBase64EncodedWireTransaction(compiled);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toBigInt(v: any): bigint {
+  if (v == null) return 0n;
+  if (typeof v === "bigint") return v;
+  if (typeof v === "number") return BigInt(Math.trunc(v));
+  const s =
+    typeof v.floor === "function"
+      ? v.floor().toString()
+      : typeof v.toFixed === "function"
+        ? v.toFixed(0)
+        : v.toString();
+  try {
+    return BigInt(s.split(".")[0]);
+  } catch {
+    return 0n;
+  }
 }

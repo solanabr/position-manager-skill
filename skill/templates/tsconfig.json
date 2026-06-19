@@ -1,0 +1,18 @@
+{
+  "//": "Strict type-check config for the template sources + tests. Verified clean (tsc --noEmit, 0 errors) 2026-06 with all DEX SDKs installed. allowImportingTsExtensions lets the node:test files import sibling .ts directly (node --test strips types); source files import .js for nodenext runtime resolution.",
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023", "dom"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "verbatimModuleSyntax": false,
+    "resolveJsonModule": true
+  },
+  "include": ["*.ts", "adapters/*.ts"]
+}

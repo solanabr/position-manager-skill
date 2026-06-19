@@ -32,7 +32,9 @@ current tick crosses its tickLower or tickUpper boundary.
 3. **Run the watcher**:
 
    ```bash
-   npx ts-node skill/templates/watcher.ts
+   # tsx is in devDependencies; Node 22+/24 can also run TS natively:
+   #   node --experimental-strip-types skill/templates/watcher.ts
+   npx tsx skill/templates/watcher.ts
    ```
 
    Or if compiled:

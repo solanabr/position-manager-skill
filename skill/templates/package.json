@@ -4,7 +4,7 @@
   "description": "CLMM/LP lifecycle command center: realtime alerts, IL backtest, yield routing, simulate-first rebalance, tax lots.",
   "type": "module",
   "scripts": {
-    "build": "tsc -p .",
+    "typecheck": "tsc -p .",
     "test": "node --test"
   },
   "dependencies": {
@@ -14,12 +14,14 @@
   },
   "devDependencies": {
     "typescript": "^6.0.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^24.0.0",
+    "tsx": "^4.22.0"
   },
   "optionalDependencies": {
     "@orca-so/whirlpools": "^8.0.0",
     "@raydium-io/raydium-sdk-v2": "0.2.53-alpha",
     "@meteora-ag/dlmm": "^1.9.0",
+    "@meteora-ag/cp-amm-sdk": "^1.4.0",
     "@kamino-finance/kliquidity-sdk": "^13.0.0",
     "@solana/web3.js": "^1.98.0"
   },
@@ -27,5 +29,9 @@
     "node": ">=22.0.0"
   },
   "license": "MIT",
-  "author": "Alexandre Bandarra"
+  "author": "Alexandre Bandarra",
+  "contributors": [
+    "solanabr/position-manager-skill (upstream seed)"
+  ],
+  "homepage": "https://github.com/solanabr/position-manager-skill"
 }

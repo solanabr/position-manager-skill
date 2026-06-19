@@ -5,13 +5,22 @@
  *   1. Try Yellowstone gRPC (Triton) via lazy import - low-latency shred-level updates.
  *   2. Fallback: accountSubscribe over WebSocket RPC (standard Solana PubSub).
  *
- * On each slot update the current pool tick is read; if it crosses a stored
- * bound (tickLower or tickUpper) the onAlert callback fires.
+ * On each pool-account update the current tick / active bin is decoded with a
+ * VENUE-AWARE decoder (see decoders.ts) and compared against the position's
+ * stored bounds; if it crosses a bound the onAlert callback fires.
+ *
+ * Decoding is keyed off LpPosition.venue (carried on every position), NOT a
+ * single hardcoded byte offset. Orca/Raydium/Meteora pack their current tick at
+ * DIFFERENT offsets in DIFFERENT accounts, so one offset for all venues is wrong
+ * (this is exactly the bug streaming.md warns against). decoders.ts prefers the
+ * venue SDK's account decoder (lazy import) and falls back to the verified raw
+ * offset per venue only if the SDK is absent.
  *
  * SAFETY: watcher is READ-ONLY. It never signs or submits transactions.
  */
 
 import type { LpPosition } from "./types.js";
+import { decodeCurrentTick, type Venue } from "./decoders.js";
 
 export interface WatcherOpts {
   /** gRPC endpoint e.g. "https://mainnet.rpc.jito.wtf" or Triton endpoint. */
@@ -34,8 +43,8 @@ export interface WatcherHandle {
   addPosition(pos: LpPosition): void;
 }
 
-/** Tracks last known in-range state per pool address to detect crossings. */
-type BoundState = Map<string, { inRange: boolean; pos: LpPosition }>;
+/** Tracks last known in-range state + venue per pool address to detect crossings. */
+type BoundState = Map<string, { inRange: boolean; pos: LpPosition; venue: Venue }>;
 
 // ---------------------------------------------------------------------------
 // Public entry point
@@ -50,12 +59,12 @@ type BoundState = Map<string, { inRange: boolean; pos: LpPosition }>;
 export async function startWatcher(opts: WatcherOpts): Promise<WatcherHandle> {
   const state: BoundState = new Map();
   for (const pos of opts.positions) {
-    state.set(pos.pool, { inRange: pos.inRange, pos });
+    state.set(pos.pool, { inRange: pos.inRange, pos, venue: pos.venue as Venue });
   }
 
   const addPosition = (pos: LpPosition) => {
     opts.positions.push(pos);
-    state.set(pos.pool, { inRange: pos.inRange, pos });
+    state.set(pos.pool, { inRange: pos.inRange, pos, venue: pos.venue as Venue });
   };
 
   if (opts.grpcEndpoint && opts.grpcToken) {
@@ -80,14 +89,33 @@ async function startYellowstoneWatcher(
   addPosition: (pos: LpPosition) => void,
 ): Promise<WatcherHandle> {
   // Lazy import - not in core deps, install @triton-one/yellowstone-grpc separately.
-  const { default: Client, CommitmentLevel } = await import(
-    "@triton-one/yellowstone-grpc"
-  );
+  // The package ships CJS + ESM; under nodenext the constructable class is the
+  // module's default export. Resolve it defensively (mod.default ?? mod) and type
+  // it as a constructor so strict tsc sees a construct signature.
+  const mod = await import("@triton-one/yellowstone-grpc");
+  const CommitmentLevel = mod.CommitmentLevel;
+  type YellowstoneClient = {
+    subscribe(): Promise<{
+      write(req: unknown): void;
+      on(ev: string, cb: (arg: never) => void): void;
+      destroy(): void;
+    }>;
+    close?(): void;
+  };
+  type YellowstoneClientCtor = new (
+    endpoint: string,
+    xToken: string | undefined,
+    channelOptions: undefined,
+  ) => YellowstoneClient;
+  const Client = ((mod as { default?: unknown }).default ?? mod) as YellowstoneClientCtor;
+
   // Base58 encoder from @solana/kit (core dep) - Buffer has no "base58" encoding.
   const { getBase58Decoder } = await import("@solana/kit");
   const base58 = getBase58Decoder();
 
-  const client = new Client(opts.grpcEndpoint!, { "x-token": opts.grpcToken! }, {});
+  // v5 ctor: (endpoint, xToken | undefined, channelOptions | undefined). The
+  // X-Token is passed as the bare token STRING, not an { "x-token": ... } object.
+  const client = new Client(opts.grpcEndpoint!, opts.grpcToken, undefined);
   const stream = await client.subscribe();
 
   let stopped = false;
@@ -129,19 +157,18 @@ async function startYellowstoneWatcher(
           : base58.decode(pubkeyRaw);
       const entry = state.get(poolAddr);
       if (!entry) return;
-      // Parse current tick from raw account data.
-      // Orca Whirlpool layout: tick_current at offset 261 (i32 LE).
-      // Raydium CLMM PoolState: tick_current at offset 253 (i32 LE).
-      // For cross-venue correctness, attempt Orca offset first; adapters should
-      // annotate venue on the position for a precise parse.
       const data = acct.account?.data;
-      if (!data || data.length < 265) return;
-      const tickCurrent = new DataView(
-        data.buffer,
-        data.byteOffset,
-        data.byteLength,
-      ).getInt32(261, true);
-      checkAndAlert(entry.pos, tickCurrent, state, opts.onAlert);
+      if (!data) return;
+      // VENUE-AWARE decode: tick/active-bin lives at a different offset in a
+      // different account per venue (decoders.ts). Never one offset for all.
+      void decodeCurrentTick(entry.venue, data)
+        .then((tickCurrent) => {
+          if (tickCurrent == null) return;
+          checkAndAlert(entry.pos, tickCurrent, entry.venue, state, opts.onAlert);
+        })
+        .catch((err: unknown) =>
+          console.warn("[watcher:grpc] decode failed:", (err as Error).message),
+        );
     }
   });
 
@@ -225,13 +252,20 @@ function startWsFallbackWatcher(
         };
         const b64 = params?.result?.value?.data?.[0];
         if (!b64 || params.subscription == null) return;
-        const data = Buffer.from(b64, "base64");
-        if (data.length < 265) return;
-        const tickCurrent = data.readInt32LE(261);
         const pool = subIdToPool.get(params.subscription);
         if (!pool) return;
         const entry = state.get(pool);
-        if (entry) checkAndAlert(entry.pos, tickCurrent, state, opts.onAlert);
+        if (!entry) return;
+        const data = Buffer.from(b64, "base64");
+        // VENUE-AWARE decode (decoders.ts), gated by the position's venue.
+        void decodeCurrentTick(entry.venue, data)
+          .then((tickCurrent) => {
+            if (tickCurrent == null) return;
+            checkAndAlert(entry.pos, tickCurrent, entry.venue, state, opts.onAlert);
+          })
+          .catch((err: unknown) =>
+            console.warn("[watcher:ws] decode failed:", (err as Error).message),
+          );
       }
     };
 
@@ -276,14 +310,26 @@ function startWsFallbackWatcher(
 // Shared alert logic
 // ---------------------------------------------------------------------------
 
+/**
+ * Compare the freshly decoded current tick / active bin against the position's
+ * stored bounds and fire onAlert on an in-range -> out-of-range transition.
+ *
+ * Meteora bins are INCLUSIVE on the upper bound (activeId <= upperBinId); CLMM
+ * ticks are half-open ([tickLower, tickUpper)). The venue flag selects which.
+ */
 function checkAndAlert(
   pos: LpPosition,
   tickCurrent: number,
+  venue: Venue,
   state: BoundState,
   onAlert: WatcherOpts["onAlert"],
 ): void {
-  const wasInRange = state.get(pos.pool)?.inRange ?? pos.inRange;
-  const nowInRange = tickCurrent >= pos.tickLower && tickCurrent < pos.tickUpper;
+  const prev = state.get(pos.pool);
+  const wasInRange = prev?.inRange ?? pos.inRange;
+  const nowInRange =
+    venue === "meteora"
+      ? tickCurrent >= pos.tickLower && tickCurrent <= pos.tickUpper
+      : tickCurrent >= pos.tickLower && tickCurrent < pos.tickUpper;
 
   if (wasInRange && !nowInRange) {
     const direction: "below" | "above" =
@@ -291,6 +337,6 @@ function checkAndAlert(
     onAlert(pos, direction);
   }
 
-  // Update stored state.
-  state.set(pos.pool, { inRange: nowInRange, pos: { ...pos, inRange: nowInRange } });
+  // Update stored state (preserve venue for subsequent decodes).
+  state.set(pos.pool, { inRange: nowInRange, pos: { ...pos, inRange: nowInRange }, venue });
 }

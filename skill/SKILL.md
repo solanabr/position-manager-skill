@@ -40,8 +40,9 @@ Open exactly ONE leaf per task.
 ## Progressive disclosure
 
 - `templates/types.ts` - shared `LpPosition` contract (import everywhere).
-- `templates/adapters/{orca,raydium,meteora,kamino}.ts` - `fetchPositions(owner)` per venue (lazy SDK imports).
+- `templates/adapters/{orca,raydium,meteora,meteora-damm,kamino}.ts` - `fetchPositions(owner)` per venue (lazy SDK imports). `meteora-damm.ts` reads Meteora DAMM v2 (cp-amm).
 - `templates/watcher.ts` - `startWatcher(opts)`, reconnecting stream.
+- `templates/decoders.ts` - venue-aware `decodeCurrentTick(venue, data)` (SDK decoder first, verified raw offset fallback).
 - `templates/il-backtest.ts` - `backtestRange(params)`.
 - `templates/yield-compare.ts` - `compareYields(pair)`.
 - `templates/rebalance.ts` - `planRebalance` / `executeRebalance` (confirm-gated).

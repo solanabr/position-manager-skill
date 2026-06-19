@@ -98,22 +98,38 @@ export function startWatcher(opts: WatchOpts): () => void {
 Note: map subscription ids -> pool addresses from each `accountSubscribe` reply
 (`{ id, result }`) instead of guessing from the notification; the snippet shows the shape.
 
-## Decoders
+## Decoders (venue-aware, see templates/decoders.ts)
 
-Decode the watched account's raw data to a tick. Use the venue SDK's account decoder
-(lazy import) rather than hand-rolling offsets:
+Decode the watched account's raw data to a tick / active bin. The tick lives in a
+DIFFERENT account at a DIFFERENT offset per venue, so NEVER use one hardcoded offset for
+all venues. `templates/decoders.ts` exports `decodeCurrentTick(venue, data)`: it prefers
+the venue SDK's account decoder (lazy import) and falls back to a VERIFIED raw offset only
+if the SDK is absent. The watcher keys the decode off `LpPosition.venue`.
 
 ```ts
-// orca decoder, lazy
+// orca decoder, lazy (preferred path inside decoders.ts). getWhirlpoolDecoder lives
+// in the @orca-so/whirlpools-CLIENT subpackage in v8, NOT the high-level package.
 export async function makeOrcaDecoder() {
-  const wp = await import("@orca-so/whirlpools");
-  return (pool: string, b64: string) => wp.getWhirlpoolDecoder()
+  const { getWhirlpoolDecoder } = await import("@orca-so/whirlpools-client");
+  return (b64: string) => getWhirlpoolDecoder()
     .decode(Buffer.from(b64, "base64")).tickCurrentIndex;
 }
 ```
 
-Meteora: decode `lbPair.activeId`; the bin span is inclusive (`activeId <= upperBinId`), so
-adjust the `nowIn` comparison for meteora positions accordingly.
+Verified raw fallback offsets (i32 LE), last-verified 2026-06:
+
+| Venue   | Account   | Field              | Offset |
+|---------|-----------|--------------------|--------|
+| Orca    | whirlpool | `tickCurrentIndex` | 81     |
+| Raydium | pool state| `tickCurrent`      | 269    |
+| Meteora | lbPair    | `activeId`         | 76 (SDK decoder strongly preferred) |
+
+(The legacy "offset 261 for everything" was wrong: 261 is past the Orca tick, and one
+offset cannot serve three different account layouts.) Meteora: decode `lbPair.activeId`;
+the bin span is inclusive (`activeId <= upperBinId`), so the watcher uses an inclusive
+`nowIn` comparison for meteora positions and half-open for CLMM venues. Kamino vaults have
+no single pool tick - poll the strategy via `adapters/kamino.ts` instead of streaming a
+single account.
 
 ## Upgrade path: Yellowstone gRPC / LaserStream
 
@@ -129,6 +145,7 @@ stream.write({ accounts: { pools: { account: [...poolAddrs], owner: [], filters:
   commitment: 1 /* confirmed */ });
 stream.on("data", (d) => {
   if (!d.account) return;
+  // decode via decodeCurrentTick(venue, data) keyed off the position's venue.
   handle(d.account.account.pubkey, Buffer.from(d.account.account.data).toString("base64"));
 });
 ```

@@ -18,7 +18,7 @@
  * auto-running bot.
  */
 
-import type { LpPosition } from "./types";
+import type { LpPosition } from "./types.js";
 
 /** A target price/tick range for the new position. */
 export interface NewRange {

@@ -3,6 +3,10 @@
   "owner": {
     "name": "Alexandre Bandarra"
   },
+  "homepage": "https://github.com/solanabr/position-manager-skill",
+  "metadata": {
+    "upstream": "solanabr/position-manager-skill (seed; LICENSE retained)"
+  },
   "plugins": [
     {
       "name": "position-manager-skill",

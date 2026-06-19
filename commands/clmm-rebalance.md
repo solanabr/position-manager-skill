@@ -28,7 +28,7 @@ No bypass flag exists. This is non-negotiable.**
 2. **Plan the rebalance** (no transaction yet):
 
    ```bash
-   npx ts-node -e "
+   npx tsx -e "
    import { planRebalance } from './skill/templates/rebalance';
    import { fetchPositions } from './skill/templates/adapters/orca';  // or raydium/meteora
 
@@ -68,7 +68,7 @@ No bypass flag exists. This is non-negotiable.**
 5. **Execute** (only after reviewing the plan):
 
    ```bash
-   npx ts-node -e "
+   npx tsx -e "
    import { planRebalance, executeRebalance } from './skill/templates/rebalance';
    import { fetchPositions } from './skill/templates/adapters/orca';
 
