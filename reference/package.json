@@ -1,0 +1,11 @@
+{
+  "name": "position-manager-reference",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Runnable, tested reference implementation for the position-manager skill (zero deps).",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
