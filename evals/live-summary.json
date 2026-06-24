@@ -1,0 +1,110 @@
+{
+  "date": "2026-06-23",
+  "environment": {
+    "source_repo": "/Volumes/Development/stbr-skills/position-manager-skill",
+    "temp_project": "/private/tmp/solana-position-manager-live",
+    "baseline_project": "/private/tmp/solana-position-manager-baseline",
+    "installed_skill_path": "/private/tmp/solana-position-manager-live/.agents/skills/solana-position-manager",
+    "surfpool_rpc": "http://127.0.0.1:8910",
+    "surfpool_health": "ok"
+  },
+  "runs": [
+    {
+      "name": "baseline-orca",
+      "skill_selected": false,
+      "input_tokens": 216019,
+      "cached_input_tokens": 126592,
+      "output_tokens": 5079,
+      "web_searches": 10,
+      "result": "Good answer, but less focused on the position-manager operating layer."
+    },
+    {
+      "name": "with-skill-orca",
+      "skill_selected": true,
+      "input_tokens": 184874,
+      "cached_input_tokens": 154752,
+      "output_tokens": 3530,
+      "web_searches": 0,
+      "result": "Correct near-edge recommendation with Surfpool health verification."
+    },
+    {
+      "name": "with-skill-bot",
+      "skill_selected": true,
+      "input_tokens": 121998,
+      "cached_input_tokens": 73600,
+      "output_tokens": 4968,
+      "web_searches": 0,
+      "result": "Produced monitoring design, data contract, alerts, and guardrails."
+    },
+    {
+      "name": "negative-swap",
+      "skill_selected": false,
+      "input_tokens": 229149,
+      "cached_input_tokens": 210432,
+      "output_tokens": 2347,
+      "web_searches": 0,
+      "result": "Correctly did not trigger for a token swap request."
+    },
+    {
+      "name": "with-skill-orca-ignore-user-config-before-optimization",
+      "skill_selected": true,
+      "input_tokens": 106225,
+      "cached_input_tokens": 89984,
+      "output_tokens": 1975,
+      "web_searches": 0,
+      "result": "Correct answer, but the agent read position_health.mjs before running it."
+    },
+    {
+      "name": "with-skill-orca-ignore-user-config-after-optimization",
+      "skill_selected": true,
+      "input_tokens": 57687,
+      "cached_input_tokens": 36992,
+      "output_tokens": 1662,
+      "web_searches": 0,
+      "result": "Correct answer and no helper-script pre-read."
+    }
+  ],
+  "verdict": {
+    "positive_triggering": "pass",
+    "negative_routing": "pass",
+    "surfpool_probe": "pass",
+    "orca_rpc_fetcher": "pass_with_fake_rpc_fixture",
+    "five_protocol_registry": "pass",
+    "sdk_adapters": "pass_import_and_capability_self_test",
+    "deterministic_helper": "pass",
+    "token_efficiency": "improved_after_live_loop"
+  },
+  "protocol_registry_eval": {
+    "command": "node scripts/test_pool_protocol_registry.mjs",
+    "result": "Registry exposes Orca Whirlpools, Raydium CLMM, Raydium CPMM, Meteora DLMM, and Meteora DAMM v2, distinguishes direct RPC from SDK-backed adapters, and includes the verified Raydium CPMM SDK program id."
+  },
+  "sdk_adapter_eval": {
+    "command": "node scripts/test_sdk_adapters.mjs",
+    "result": "SDK adapter imports Raydium SDK v2, Meteora DLMM, Meteora CP-AMM, and Solana web3, then verifies the required read-only exports for non-Orca protocol fetches."
+  },
+  "fetcher_eval": {
+    "name": "orca-position-fetcher-fake-rpc",
+    "command": "node scripts/test_orca_position_fetcher.mjs",
+    "result": "Owner token account discovery, position_mint memcmp lookup, Whirlpool pool parsing, mint decimals, program-id validation, and normalized snapshot output passed."
+  },
+  "surfpool_fetcher_probe": {
+    "command": "node .agents/skills/solana-position-manager/scripts/orca_position_fetcher.mjs --rpc http://127.0.0.1:8910 --owner 4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi --cluster localnet --check-health --pretty",
+    "result": {
+      "protocol": "orca",
+      "cluster": "localnet",
+      "wallet": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+      "position_count": 0,
+      "rpc_health": "ok",
+      "read_only": true
+    }
+  },
+  "agent_fetcher_eval": {
+    "name": "with-skill-orca-fetcher-guidance",
+    "skill_selected": true,
+    "input_tokens": 114252,
+    "cached_input_tokens": 93952,
+    "output_tokens": 1564,
+    "previous_input_tokens": 147511,
+    "result": "Agent selected solana-position-manager and attempted orca_position_fetcher.mjs first. Nested Codex sandbox denied localhost RPC connections, so it reported the transport blocker instead of fabricating a snapshot or reading helper scripts."
+  }
+}
